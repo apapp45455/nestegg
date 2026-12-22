@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/apapp45455/nestegg/actions/workflows/ci.yml/badge.svg)](https://github.com/apapp45455/nestegg/actions/workflows/ci.yml)
 
-![NestEgg demo: the pet hatches and grows with time and regular investing, then shows sunny, rainy and typhoon market days](docs/demo.gif)
+![NestEgg demo: the pet hatches and grows with time and regular investing, eating each new contribution; the garden behind it shows sunny, rainy and typhoon market days](docs/demo.gif)
 
 **[English](#english)** · **[繁體中文](#繁體中文)**
 
@@ -134,7 +134,7 @@ Download the latest installer from the [Releases page](https://github.com/apapp4
 | System | File |
 |---|---|
 | macOS on Apple silicon (M1 or later) | `NestEgg-<version>-arm64.dmg` |
-| Windows 10 or 11, 64-bit | `NestEgg Setup <version>.exe` |
+| Windows 10 or 11, 64-bit | `NestEgg.Setup.<version>.exe` |
 
 There's no download for Intel Macs; [run from source](#run-from-source) or [build an installer yourself](#build-an-installer-yourself) instead.
 
@@ -161,7 +161,7 @@ xattr -dr com.apple.quarantine /Applications/NestEgg.app
 
 **Windows**
 
-1. Run `NestEgg Setup <version>.exe`. If "Windows protected your PC" appears, click "More info" → "Run anyway"
+1. Run `NestEgg.Setup.<version>.exe`. If "Windows protected your PC" appears, click "More info" → "Run anyway"
 2. It installs for your user account only (no administrator rights needed), adds Start menu and desktop shortcuts, and starts NestEgg. To uninstall, use Settings → Apps
 
 > [!NOTE]
@@ -543,7 +543,7 @@ This project is not affiliated with any securities firm.
 | 系統 | 檔案 |
 |---|---|
 | macOS，Apple 晶片（M1 以後） | `NestEgg-<版本>-arm64.dmg` |
-| Windows 10 或 11，64 位元 | `NestEgg Setup <版本>.exe` |
+| Windows 10 或 11，64 位元 | `NestEgg.Setup.<版本>.exe` |
 
 Intel 晶片的 Mac 沒有現成的安裝檔，請改用[從原始碼執行](#從原始碼執行)或[自己打包安裝檔](#自己打包安裝檔)。
 
@@ -570,7 +570,7 @@ xattr -dr com.apple.quarantine /Applications/NestEgg.app
 
 **Windows**
 
-1. 執行 `NestEgg Setup <版本>.exe`。如果出現「Windows 已保護您的電腦」，按「其他資訊」→「仍要執行」
+1. 執行 `NestEgg.Setup.<版本>.exe`。如果出現「Windows 已保護您的電腦」，按「其他資訊」→「仍要執行」
 2. 只會安裝在你的使用者帳號（不需要系統管理員權限），會建立開始功能表與桌面捷徑，並啟動 NestEgg。要移除的話，到「設定 → 應用程式」
 
 > [!NOTE]
