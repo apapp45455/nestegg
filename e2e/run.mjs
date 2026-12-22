@@ -691,6 +691,12 @@ async function runAll() {
     await page('document.querySelector("[name=builtinLines]").click(); (el => { el.focus(); el.value = "記得喝水\\n\\n  "; el.dispatchEvent(new Event("input", { bubbles: true })) })(document.querySelector("[name=lines]")); 0', settings())
     await until('JSON.stringify(state.speech)', v => v === '{"talk":true,"builtinLines":false,"lines":["記得喝水"]}', '寵物拿到自己寫的句子')
     assert.deepEqual(saved(), { builtinLines: false, lines: ['記得喝水'] })
+    // Typing still saves, and keeps the focus, while another field is invalid
+    await page('document.querySelector("[name=lv3]").value = 1; (el => { el.focus(); el.value = "加油"; el.dispatchEvent(new Event("input", { bubbles: true })) })(document.querySelector("[name=lines]")); 0', settings())
+    await until('state.speech.lines[0]', v => v === '加油', '別的欄位填錯時也存得了句子')
+    assert.equal(await page('document.activeElement.name', settings()), 'lines')
+    await page('(el => { el.value = "記得喝水"; el.dispatchEvent(new Event("input", { bubbles: true })) })(document.querySelector("[name=lines]")); 0', settings())
+    await until('state.speech.lines[0]', v => v === '記得喝水', '改回來')
     await page('tap(); 0')
     assert.equal(await page('bubble.textContent'), '記得喝水')
     await page('tap(); tap(); 0')

@@ -17,17 +17,21 @@ function render(values) {
 // If saving fails (for example, the disk is full), say so and show the settings actually stored, so it never looks applied when it isn't.
 // Only the latest save's result updates the form: with rapid edits, an earlier result arriving late would reset fields the user just changed
 let latest = 0
+let current = {} // The settings last sent or stored
 async function save(input) {
   const mine = ++latest
+  current = input
   try {
     const values = await window.petSettings.set(input)
     if (mine !== latest) return
+    current = values
     render(values)
     result.hidden = true
   } catch (e) {
     if (mine !== latest) return
     Object.assign(result, { hidden: false, textContent: `存檔失敗，畫面已回到目前的設定：${e.message}` })
-    render((await window.petSettings.get()).values)
+    current = (await window.petSettings.get()).values
+    render(current)
   }
 }
 
@@ -46,7 +50,9 @@ function submit() {
   save(values)
 }
 form.addEventListener('change', submit)
-own.addEventListener('input', submit) // Saved while typing: closing the window doesn't fire "change"
+// Saved while typing, since closing the window doesn't fire "change". Only the lines: checking the other fields here would
+// take the focus away to an invalid one on every key
+own.addEventListener('input', () => save({ ...current, lines: ownLines() }))
 document.getElementById('reset').onclick = () => save({ lines: ownLines() }) // Never throws away what the user wrote
 
 window.petSettings.get().then(({ values, limits }) => {
@@ -54,5 +60,6 @@ window.petSettings.get().then(({ values, limits }) => {
     const el = form.elements[key]
     if (el.tagName === 'INPUT' && el.type !== 'checkbox') Object.assign(el, { min, max, step, required: true })
   }
+  current = values
   render(values)
 })
