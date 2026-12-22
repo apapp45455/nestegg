@@ -11,6 +11,7 @@
     .inline { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-weight: 400; }
     .inline input { width: 5.5em; }
     .check { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+    textarea { font: inherit; font-weight: 400; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); resize: vertical; }
     .levels { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   </style>
 </head>
@@ -33,6 +34,15 @@
       </label>
       <label class="inline">超過週期再等 <input name="grace" type="number" inputmode="numeric"> 天才算漏一期</label>
       <p class="note">扣款日遇到假日、同步晚一點都不會讓寵物餓到。每漏一期少一碗飯，最少 0 碗，不會死掉。</p>
+    </fieldset>
+    <fieldset>
+      <legend>說話</legend>
+      <label class="check"><input name="talk" type="checkbox"> 點一下會說話</label>
+      <label class="check"><input name="builtinLines" type="checkbox"> 說內建的句子（早安、你來啦、肚子有點餓…）</label>
+      <label>自己寫的句子（一行一句）
+        <textarea name="lines" rows="4" placeholder="今天也辛苦了&#10;記得喝水"></textarea>
+      </label>
+      <p class="note">每次從打開的句子裡隨機挑一句。最多 50 句、每句 40 個字。蛋還不會說話，只會動一動。</p>
     </fieldset>
     <fieldset>
       <legend>行情有多敏感</legend>

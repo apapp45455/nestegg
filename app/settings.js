@@ -7,7 +7,9 @@ function render(values) {
     const el = form.elements[key]
     // Still show a period that isn't in the menu (for example, 10 days set by hand in the file)
     if (el.tagName === 'SELECT' && ![...el.options].some(o => +o.value === v)) el.add(new Option(`每 ${v} 天`, v))
+    if (el === document.activeElement && el.tagName === 'TEXTAREA') continue // Being typed in: leave the text and cursor alone
     if (el.type === 'checkbox') el.checked = v
+    else if (el.tagName === 'TEXTAREA') el.value = v.join('\n')
     else el.value = v
   }
 }
@@ -31,15 +33,21 @@ async function save(input) {
 
 const levels = ['lv2', 'lv3', 'lv4', 'lv5'].map(key => form.elements[key])
 
-form.addEventListener('change', () => {
+const own = form.elements.lines
+const ownLines = () => own.value.split('\n')
+
+function submit() {
   // Each size threshold must be higher than the last (the engine checks too; blocking here tells the user which field to fix)
   levels.forEach((el, i) => el.setCustomValidity(i && +el.value <= +levels[i - 1].value ? `要比 Lv${i + 1} 的 ${levels[i - 1].value} 萬元高` : ''))
   if (!form.checkValidity()) return form.reportValidity()
-  const values = Object.fromEntries([...new FormData(form)].filter(([key]) => form.elements[key].type !== 'checkbox').map(([key, v]) => [key, v === '' ? undefined : Number(v)]))
+  const numbers = [...new FormData(form)].filter(([key]) => form.elements[key].type !== 'checkbox' && key !== 'lines')
+  const values = { ...Object.fromEntries(numbers.map(([key, v]) => [key, v === '' ? undefined : Number(v)])), lines: ownLines() }
   for (const el of form.querySelectorAll('input[type=checkbox]')) values[el.name] = el.checked
   save(values)
-})
-document.getElementById('reset').onclick = () => save({})
+}
+form.addEventListener('change', submit)
+own.addEventListener('input', submit) // Saved while typing: closing the window doesn't fire "change"
+document.getElementById('reset').onclick = () => save({ lines: ownLines() }) // Never throws away what the user wrote
 
 window.petSettings.get().then(({ values, limits }) => {
   for (const [key, { min, max, step }] of Object.entries(limits)) {
