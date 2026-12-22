@@ -142,12 +142,19 @@ test('settings: 週投的人照週算飽足；敏感度調高後小漲跌不影�
 
 test('settings: 手改壞的設定（字串、超出範圍、天數有小數）每一項各自回到預設', () => {
   const defaults = parseSettings()
-  assert.deepEqual(defaults, { period: 31, grace: 7, typhoon: 3, mood: 1, fur: 5, lv2: 3, lv3: 10, lv4: 30, lv5: 100, usHistory: false })
+  assert.deepEqual(defaults, { period: 31, grace: 7, typhoon: 3, mood: 1, fur: 5, lv2: 3, lv3: 10, lv4: 30, lv5: 100, usHistory: false, talk: true, builtinLines: true, lines: [] })
   assert.deepEqual(parseSettings({ period: '7', grace: -1, typhoon: 99, mood: 2, fur: null }), { ...defaults, mood: 2 })
   assert.equal(parseSettings({ period: 7.5 }).period, 31)
   assert.equal(parseSettings({ mood: 0.5 }).mood, 0.5) // Percentages can have decimals
   assert.deepEqual(parseSettings('壞掉的檔案'), defaults)
   assert.deepEqual([parseSettings({ usHistory: true }).usHistory, parseSettings({ usHistory: 'yes' }).usHistory], [true, false])
+})
+
+test('settings: the pet\'s own lines are trimmed, cut to length and count, and anything else is dropped', () => {
+  assert.deepEqual(parseSettings({ lines: [' 加油！ ', '', '   ', 7, null, '🐣'.repeat(60)] }).lines, ['加油！', '🐣'.repeat(40)])
+  assert.equal(parseSettings({ lines: Array(80).fill('嗨') }).lines.length, 50)
+  assert.deepEqual([parseSettings({ lines: '嗨' }).lines, parseSettings({ lines: [' '] }).lines], [[], []])
+  assert.deepEqual([parseSettings({ talk: false }).talk, parseSettings({ talk: 'no' }).talk], [false, true])
 })
 
 test('settings: 體型門檻可以調（萬元）；沒有一級比一級高就四個一起回到預設', () => {

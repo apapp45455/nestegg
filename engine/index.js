@@ -23,13 +23,21 @@ export const SETTINGS = {
   // Download each US ticker's daily closes so recurring plans count toward the fur; off by default because it tells
   // Nasdaq which tickers are held (see app/market.js)
   usHistory: { value: false },
+  // What the pet says when tapped (see greeting in app/pet.js): whether it talks, its built-in lines, and the user's own
+  talk: { value: true },
+  builtinLines: { value: true },
+  lines: { value: [], max: 50, length: 40 }, // At most 50 lines of 40 characters, so the bubble fits the pet's window
 }
 export const LEVELS = ['lv2', 'lv3', 'lv4', 'lv5']
 // The settings file may be edited badly by hand: any value that isn't a number, is out of range, or is a non-integer day count falls back to its default;
 // size thresholds must increase level by level, otherwise all four fall back to the defaults
 export function parseSettings(input) {
-  const s = Object.fromEntries(Object.entries(SETTINGS).map(([key, { value, min, max, step }]) => {
+  const s = Object.fromEntries(Object.entries(SETTINGS).map(([key, { value, min, max, step, length }]) => {
     const v = input?.[key]
+    if (Array.isArray(value)) { // Text lines: trimmed, without empty ones
+      const lines = (Array.isArray(v) ? v : []).filter(l => typeof l === 'string').map(l => [...l.trim()].slice(0, length).join('')).filter(Boolean)
+      return [key, lines.length ? lines.slice(0, max) : value]
+    }
     if (typeof value === 'boolean') return [key, typeof v === 'boolean' ? v : value]
     return [key, typeof v === 'number' && v >= min && v <= max && (step < 1 || Number.isInteger(v)) ? v : value]
   }))

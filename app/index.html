@@ -16,10 +16,13 @@
       background: #fffdf6; color: #3b2a1a; border: 2px solid #3b2a1a; border-radius: 8px;
       white-space: pre-line; text-align: center;
     }
-    #sky-row { display: flex; align-items: flex-end; gap: 4px; }
-    #sky { width: 48px; height: 30px; image-rendering: pixelated; }
-    #hunger { font-size: 14px; }
-    #pet { image-rendering: pixelated; cursor: grab; animation: bounce 1.2s ease-in-out infinite; }
+    canvas { image-rendering: pixelated; }
+    /* The scene fills the stage behind the pet, which stands at the bottom center; the bowl is at its left foot */
+    #stage { position: relative; display: flex; justify-content: center; align-items: flex-end; }
+    #scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #food { position: absolute; left: 0; }
+    #scene, #food { pointer-events: none; }
+    #pet { position: relative; cursor: grab; animation: bounce 1.2s ease-in-out infinite; }
     #pet:active { cursor: grabbing; }
     #pet.egg, #pet.none { transform-origin: 50% 100%; animation-name: wobble; animation-duration: 2.4s; }
     /* Later rules win: typhoon shiver > huddled in the rain, slower when hungry or sad > faster bounce when happy */
@@ -38,22 +41,17 @@
     @keyframes shiver { 25% { transform: translateX(-1px); } 75% { transform: translateX(1px); } }
     @keyframes hop { 40% { transform: translateY(-12px); } }
     @keyframes nom { 50% { transform: translateY(3px) scaleY(.92); } }
-    /* The food bowl sits by the pet's feet without pushing it aside */
-    #pet-row { position: relative; display: flex; }
-    #food { position: absolute; right: 100%; bottom: 0; image-rendering: pixelated; }
   </style>
 </head>
 <body>
   <div id="bubble" hidden></div>
-  <div id="sky-row">
-    <canvas id="sky" width="16" height="10" hidden></canvas>
-    <span id="hunger" hidden>🍚?</span>
-  </div>
-  <div id="pet-row">
-    <canvas id="food" width="8" height="5" hidden></canvas>
+  <div id="stage">
+    <canvas id="scene" width="24" height="20" hidden></canvas>
     <canvas id="pet" width="16" height="16"></canvas>
+    <canvas id="food" width="8" height="5" hidden></canvas>
   </div>
   <script src="sprites.js"></script>
+  <script src="scene.js"></script>
   <script src="pet.js"></script>
 </body>
 </html>

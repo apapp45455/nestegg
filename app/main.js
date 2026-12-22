@@ -55,10 +55,15 @@ const records = async () => {
   return [...(await readLedger()), ...planRows(plans, today()), ...sellRows(sells, today())]
 }
 
+let index = null // The index behind the pet's weather, for the top of its right-click menu
 async function refresh() {
   let state
   try {
-    state = evaluate(await records(), today(), getMarket(), await readSettings())
+    const settings = await readSettings()
+    state = evaluate(await records(), today(), getMarket(), settings)
+    index = state.weather && { name: state.indexName, change: state.indexChange, date: state.marketDate }
+    const { talk, builtinLines, lines } = parseSettings(settings)
+    state.speech = { talk, builtinLines, lines }
   } catch (e) {
     state = { error: e.message }
   }
@@ -227,7 +232,13 @@ const actions = [
   { label: '寵物設定…', click: openSettings },
   { label: '寵物外觀…', click: openAppearance },
 ]
-const menu = Menu.buildFromTemplate([...actions, { type: 'separator' }, { label: '結束 NestEgg', role: 'quit' }])
+// The pet shows the market as weather; the number behind it is the first line of its menu
+export function petMenu() {
+  const market = index
+    ? [{ label: `${index.name} ${index.change >= 0 ? '+' : ''}${index.change.toFixed(2)}%（${+index.date.slice(5, 7)}/${+index.date.slice(8)}）`, enabled: false }, { type: 'separator' }]
+    : []
+  return Menu.buildFromTemplate([...market, ...actions, { type: 'separator' }, { label: '結束 NestEgg', role: 'quit' }])
+}
 
 app.whenReady().then(() => {
   app.dock?.setMenu(Menu.buildFromTemplate(actions)) // Right-click menu on the Dock icon (macOS adds Quit itself)
@@ -249,7 +260,7 @@ app.whenReady().then(() => {
   win.on('close', e => { if (!quitting) e.preventDefault() })
   win.loadFile(join(import.meta.dirname, 'index.html'))
   win.webContents.on('did-finish-load', refresh)
-  win.webContents.on('context-menu', () => menu.popup({ window: win }))
+  win.webContents.on('context-menu', () => petMenu().popup({ window: win }))
   // Re-read every 10 seconds to pick up manual ledger edits and the change of day
   setInterval(refresh, 10_000)
   for (const event of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(event, place)

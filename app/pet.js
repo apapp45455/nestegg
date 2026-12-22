@@ -1,36 +1,5 @@
-const SPARKLES = [[1, 3], [14, 2], [15, 9], [0, 12]] // When shiny, sparkle on these empty cells
 const TEAR = '#5aa9ff'
-
-// Sky: 16×10 pixels, drawn above the pet's head
-const SUN = [
-  '........r.......',
-  '....r...r...r...',
-  '.....r.uuu.r....',
-  '......uuuuu.....',
-  '..rr.uuuuuuu.rr.',
-  '......uuuuu.....',
-  '.....r.uuu.r....',
-  '....r...r...r...',
-  '........r.......',
-  '................',
-]
-const CLOUD = [
-  '................',
-  '.....kkkk.......',
-  '...kkcccckk.....',
-  '..kcccccccckk...',
-  '.kcccccccccccck.',
-  '.kkkkkkkkkkkkkk.',
-]
-const SKY_COLORS = { u: '#ffcf33', r: '#ff9f1c', k: '#8a9bb0', c: '#e3e9f0' }
-const STORM_COLORS = { k: '#4d5b6e', c: '#8796a8' }
-const LABELS = {
-  weather: { sunny: '☀️ 晴', rain: '🌧️ 雨', typhoon: '🌀 颱風' },
-  mood: { happy: '開心', calm: '平靜', sad: '難過' },
-  fur: { shiny: '發亮', normal: '普通', dull: '黯淡' },
-}
-const STAGE_NAMES = { egg: '蛋', baby: '幼年', adult: '成年' }
-// The food bowl shown while the pet eats a new contribution: kibble (k) in a bowl (b, B)
+// The food bowl: kibble (k) in a bowl (b, B). It empties while the pet eats a new contribution, and stands empty when it's hungry
 const BOWL = {
   full: ['..k.kk..', '.kkkkkk.', 'bbbbbbbb', '.bbbbbb.', '..BBBB..'],
   half: ['........', '..kk.k..', 'bbbbbbbb', '.bbbbbb.', '..BBBB..'],
@@ -39,22 +8,19 @@ const BOWL = {
 const BOWL_COLORS = { k: '#a0612c', b: '#4a90d9', B: '#2f6aa8' }
 
 const pet = document.getElementById('pet')
-const sky = document.getElementById('sky')
+const scene = document.getElementById('scene')
+const stage = document.getElementById('stage')
 const bubble = document.getElementById('bubble')
-const hunger = document.getElementById('hunger')
 const food = document.getElementById('food')
 const ctx = pet.getContext('2d')
-const skyCtx = sky.getContext('2d')
+const sceneCtx = scene.getContext('2d')
 const foodCtx = food.getContext('2d')
 let state = { stage: 'none', size: 1, satiety: 3 }
 let skin = {} // The custom look per stage (see skin.js); stages without one use the default sprite
 let blink = false
-let eating = false, hopping = false, feedTimer, hopTimer, lastGreeting
-let tick = 0 // Animation frame: raindrops, sparkles
+let eating = false, hopping = false, feedTimer, hopTimer, tapTimer, lastGreeting
+let tick = 0 // Animation frame of the scene
 let bubbleTimer
-
-const px = (c, x, y, color) => { c.fillStyle = color; c.fillRect(x, y, 1, 1) }
-const paint = (c, rows, colors) => rows.forEach((row, y) => [...row].forEach((ch, x) => colors[ch] && px(c, x, y, colors[ch])))
 
 // Faces: each eye is two cells tall (e on top, E below)
 function drawFace(rows, colors) {
@@ -73,21 +39,6 @@ function drawFace(rows, colors) {
   }))
 }
 
-function drawSky() {
-  sky.hidden = !state.weather
-  if (!state.weather) return
-  skyCtx.clearRect(0, 0, 16, 10)
-  if (state.weather === 'sunny') return paint(skyCtx, SUN, SKY_COLORS)
-  const storm = state.weather === 'typhoon'
-  paint(skyCtx, CLOUD, storm ? { ...SKY_COLORS, ...STORM_COLORS } : SKY_COLORS)
-  // Raindrops fall with each column offset; a typhoon is denser and slanted
-  const cols = storm ? [2, 4, 6, 8, 10, 12, 14] : [4, 8, 12]
-  cols.forEach((x, i) => {
-    const y = 6 + ((tick + i * 3) % 4)
-    px(skyCtx, storm ? x - ((y - 6) >> 1) : x, y, TEAR)
-  })
-}
-
 // A custom drawing: its own colors; eye cells close when blinking (they take the color of the cell above)
 function drawCustom({ pixels, eyes }, hatched) {
   pixels.forEach((color, i) => color && px(ctx, i % 16, i >> 4, color))
@@ -95,8 +46,21 @@ function drawCustom({ pixels, eyes }, hatched) {
   for (const i of eyes) pixels[i - 16] ? px(ctx, i % 16, i >> 4, pixels[i - 16]) : ctx.clearRect(i % 16, i >> 4, 1, 1)
 }
 
+const isHatched = () => state.stage === 'baby' || state.stage === 'adult'
+
+// Mood and fur only show once it has hatched
+function drawBackground() {
+  scene.hidden = !state.weather
+  drawScene(sceneCtx, isHatched() ? state : { weather: state.weather }, tick)
+}
+
+function drawBowl(fill) {
+  foodCtx.clearRect(0, 0, 8, 5)
+  paint(foodCtx, BOWL[fill], BOWL_COLORS)
+}
+
 function draw() {
-  const hatched = state.stage === 'baby' || state.stage === 'adult'
+  const hatched = isHatched()
   const colors = { ...COLORS, ...(hatched && FUR[state.fur]) }
   const rows = SPRITES[state.stage]
   const custom = skin[state.stage === 'none' ? 'egg' : state.stage]
@@ -107,46 +71,35 @@ function draw() {
     paint(ctx, rows, colors)
     if (hatched) drawFace(rows, colors)
   }
-  if (hatched && state.fur === 'shiny' && (tick >> 1) % 2) {
-    const empty = (x, y) => (custom ? !custom.pixels[y * 16 + x] : rows[y][x] === '.')
-    for (const [x, y] of SPARKLES) if (empty(x, y)) px(ctx, x, y, '#ffb703') // Gold: visible on both light and dark wallpapers
-  }
   const cell = 3 + state.size // Lv1..5 → 4..8px per pixel
-  pet.style.width = pet.style.height = `${16 * cell}px`
-  // The bowl tucks into the empty columns beside the pet's body and uses its pixel size, shrunk if the space left of
-  // the pet in the window is narrower (a Lv5 pet leaves 36px)
-  const room = (innerWidth - 16 * cell) / 2 + 2 * cell
-  const bowl = Math.min(cell, Math.floor(room / 8))
-  Object.assign(food.style, { width: `${8 * bowl}px`, height: `${5 * bowl}px`, marginRight: `${-2 * cell}px` })
+  // Everything uses the pet's pixel size, so the scene grows with it. The bowl stands in the 4 columns beside the pet plus
+  // the 2 empty ones next to its body, so it's drawn a little smaller to fit
+  const bowl = Math.floor((6 * cell) / 8)
+  for (const [el, w, h, size] of [[stage, 24, 20, cell], [pet, 16, 16, cell], [food, 8, 5, bowl]]) {
+    Object.assign(el.style, { width: `${w * size}px`, height: `${h * size}px` })
+  }
+  pet.style.marginBottom = food.style.bottom = `${cell}px` // Feet on the grass
   // A custom drawing has no body colors to swap, so its fur shows as a filter over the whole pet (see index.html)
   const fur = custom && hatched && state.fur !== 'normal' && `fur-${state.fur}`
   pet.className = [state.stage, state.satiety < 3 && 'hungry', hatched && state.mood, state.weather, fur, hopping && 'hop', eating && 'eating'].filter(Boolean).join(' ')
-  hunger.hidden = state.satiety >= 3
-  drawSky()
+  if (!eating) {
+    food.hidden = state.satiety >= 3
+    drawBowl('empty')
+  }
+  drawBackground()
 }
 
-// kind marks what the bubble shows, so a tap on a greeting can turn it into the status
-function say(text, ms = 5000, kind = '') {
+function say(text, ms = 5000) {
   bubble.textContent = text
-  bubble.dataset.kind = kind
   bubble.hidden = false
   clearTimeout(bubbleTimer)
   if (ms) bubbleTimer = setTimeout(() => (bubble.hidden = true), ms)
 }
 
+// Only what the scene can't show: how old and big it is, and how full. The index change is in the right-click menu
 function status() {
   if (state.stage === 'none') return '還沒有交易紀錄\n按右鍵 → 匯入 CSV'
-  const bowls = '🍚'.repeat(state.satiety) + '・'.repeat(3 - state.satiety)
-  const lines = [`${STAGE_NAMES[state.stage]} · 第 ${state.age} 天 · Lv${state.size}`, `飽足 ${bowls}`]
-  // Without known buy prices (recurring plans with usHistory off) there's a mood but no fur
-  const looks = [state.mood && `心情${LABELS.mood[state.mood]}`, state.fur && `毛色${LABELS.fur[state.fur]}`].filter(Boolean)
-  if (looks.length && state.stage !== 'egg') lines.push(looks.join(' · '))
-  if (state.weather) {
-    const d = state.marketDate
-    const pct = `${state.indexChange >= 0 ? '+' : ''}${state.indexChange.toFixed(2)}%`
-    lines.push(`${LABELS.weather[state.weather]} · ${state.indexName} ${pct} · ${+d.slice(5, 7)}/${+d.slice(8)}`)
-  }
-  return lines.join('\n')
+  return `第 ${state.age} 天 · Lv${state.size}\n${'🍚'.repeat(state.satiety)}${'・'.repeat(3 - state.satiety)}`
 }
 
 // A new contribution, from any source (sync, import, a recurring plan, a hand edit), is shown as eating, not as a message
@@ -157,11 +110,9 @@ function feed() {
     if (i === frames.length) {
       clearInterval(feedTimer)
       eating = false
-      food.hidden = true
       return draw()
     }
-    foodCtx.clearRect(0, 0, 8, 5)
-    paint(foodCtx, BOWL[frames[i++]], BOWL_COLORS)
+    drawBowl(frames[i++])
   }
   clearInterval(feedTimer)
   eating = true
@@ -172,26 +123,25 @@ function feed() {
 }
 
 const pick = list => {
-  const choices = list.length > 1 ? list.filter(line => line !== lastGreeting) : list // Not the same line twice in a row
+  const lines = [...new Set(list)]
+  const choices = lines.length > 1 ? lines.filter(line => line !== lastGreeting) : lines // Not the same line twice in a row
   return (lastGreeting = choices[Math.floor(Math.random() * choices.length)])
 }
 
-// What the pet says when tapped: picked at random from lines that fit the time of day, its hunger, mood and weather
+// What the pet says when tapped, or nothing if the user turned talking off: a random line from the built-in ones (which fit
+// the time of day and its hunger) and the user's own, whichever are on in the settings. An egg can't talk, it only stirs
 function greeting() {
+  const { talk = true, builtinLines = true, lines = [] } = state.speech ?? {}
+  if (!talk) return null
   if (state.stage === 'egg') return pick(['（蛋輕輕晃了一下）', '喀…喀…', '（裡面好像有動靜）', '（蛋暖暖的）'])
   const h = new Date().getHours()
-  const lines = [
+  const builtin = [
     h >= 5 && h < 11 ? '早安！' : h >= 11 && h < 17 ? '午安～' : h >= 17 && h < 23 ? '晚上好～' : '這麼晚還沒睡？',
     '嗨！', '你來啦～', '摸摸頭～', '嘿嘿', '今天也一起慢慢長大', '有你在真好',
+    ...(state.satiety < 3 ? ['肚子有點餓…', '想吃飯了 🍚', '肚子咕嚕咕嚕叫'] : []),
+    ...(state.stage === 'adult' ? ['我已經長大了！'] : []),
   ]
-  if (state.satiety < 3) lines.push('肚子有點餓…', '想吃飯了 🍚', '肚子咕嚕咕嚕叫')
-  if (state.mood === 'happy') lines.push('今天心情很好！')
-  if (state.mood === 'sad') lines.push('今天有點難過…')
-  if (state.weather === 'sunny') lines.push('今天天氣真好')
-  if (state.weather === 'rain') lines.push('外面在下雨耶')
-  if (state.weather === 'typhoon') lines.push('風好大，好可怕…')
-  if (state.stage === 'adult') lines.push('我已經長大了！')
-  return pick(lines)
+  return pick([...(builtinLines ? builtin : []), ...lines]) ?? null
 }
 
 function hop() {
@@ -201,13 +151,19 @@ function hop() {
   hopTimer = setTimeout(() => { hopping = false; draw() }, 450)
 }
 
-// A tap: say hello (and hop); tap during the greeting to see the status; tap again to close it
+// A tap: the pet hops and says something; a second tap within 3 seconds shows its status; a tap on an open bubble closes it
 function tap() {
-  if (!bubble.hidden && bubble.dataset.kind === 'greeting') return say(status())
+  if (tapTimer) {
+    clearTimeout(tapTimer)
+    tapTimer = null
+    return say(status())
+  }
   if (!bubble.hidden) return (bubble.hidden = true)
   if (state.stage === 'none') return say(status())
-  say(greeting(), 3000, 'greeting')
+  const line = greeting()
+  if (line) say(line, 3000)
   hop()
+  tapTimer = setTimeout(() => (tapTimer = null), 3000)
 }
 
 window.nestegg.onState(s => {
@@ -263,7 +219,7 @@ setInterval(() => {
 
 setInterval(() => {
   tick++
-  if (state.weather === 'rain' || state.weather === 'typhoon' || state.fur === 'shiny') draw()
+  drawBackground()
 }, 300)
 
 draw()

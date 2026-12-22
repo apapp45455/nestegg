@@ -23,7 +23,8 @@ The fun of 90s virtual pets was "care × time → a pet that grows into its own 
 The pet is a small, transparent, always-on-top window that sits in a corner of your desktop:
 
 - **Drag** it wherever you like
-- **Click** it and it says hello, picking a line that fits the time of day, its hunger, mood and weather; click again while it's talking to see how many days old it is, how big it is and whether it has eaten
+- **Click** it and it hops and says something; click again right away to see how many days old it is, how big it is and whether it has eaten. In pet settings you can turn talking off, or write the lines it says yourself
+- The **little garden behind it** shows everything else at a glance: the sky is the market's weather, the flowers and hearts its mood, the stars or dust its fur. An empty bowl at its feet means it's hungry
 - When a new contribution comes in (a broker sync, an import, a recurring plan or a hand edit), a food bowl appears and the pet eats it. There's no pop-up
 - **Right-click** it to import trades, export a backup, edit the ledger by hand, set up recurring plans, open pet settings, change its look or quit
 
@@ -56,9 +57,9 @@ All defaults are defined at the top of [`engine/index.js`](engine/index.js); cha
 | Mood | Your holdings up 1% or more on the day 😊 happy (bounces faster, ^ ^ eyes); down 1% or more 😢 sad (droopy eyes, a tear); otherwise calm |
 | Fur | Market value 5% or more above cost ✨ shiny; 5% or more below cost dull; otherwise normal |
 
-> The speech bubble only shows the level, mood and fur, never your amounts or returns, because anyone walking past can see a desktop pet.
+> The speech bubble only shows the pet's age, level and fullness, never your amounts or returns, because anyone walking past can see a desktop pet. The index change behind the weather is on the first line of its right-click menu.
 
-Right-click → "寵物設定…" (Pet settings) lets you adjust the **contribution period** (weekly, every two weeks, monthly, quarterly), the **grace days**, the **size thresholds**, and the **thresholds** for weather, mood and fur, and whether to look up US price history (see US stocks below). The table above shows the defaults. Hatching and adulthood depend only on time and can't be adjusted. Settings are stored in `settings.json` in the NestEgg data folder, which only records values that differ from the defaults.
+Right-click → "寵物設定…" (Pet settings) lets you adjust the **contribution period** (weekly, every two weeks, monthly, quarterly), the **grace days**, the **size thresholds**, and the **thresholds** for weather, mood and fur, whether to look up US price history (see US stocks below), and **what the pet says**: whether it talks at all, whether it uses its built-in lines, and up to 50 lines of your own. The table above shows the defaults. Hatching and adulthood depend only on time and can't be adjusted. Settings are stored in `settings.json` in the NestEgg data folder, which only records values that differ from the defaults.
 
 #### Your own look
 
@@ -75,12 +76,12 @@ Price moves only change how the pet looks *today*. They **never affect growth, s
 
 | Environment | Source | Status |
 |---|---|---|
-| ☀️ 🌧️ 🌀 Weather | The index change on the latest trading day: the TAIEX, or the S&P 500 when more of your principal is in US stocks. In the rain the pet huddles and barely moves; in a typhoon it shivers | ✅ |
-| 😊 😐 😢 Mood | Your holdings' change on the latest trading day | ✅ |
-| ✨ Fur | Your holdings' market value compared with their cost (unrealized gain or loss) | ✅ |
+| ☀️ 🌧️ 🌀 Weather | The index change on the latest trading day: the TAIEX, or the S&P 500 when more of your principal is in US stocks. Sun, rain clouds or a storm in the scene behind the pet; in the rain it huddles and barely moves, in a typhoon it shivers | ✅ |
+| 😊 😐 😢 Mood | Your holdings' change on the latest trading day: flowers bloom and hearts float up, or the flowers wilt | ✅ |
+| ✨ Fur | Your holdings' market value compared with their cost (unrealized gain or loss): stars twinkle around it, or dust drifts down | ✅ |
 | 🍎 Fruit | Drops when you receive a dividend; you can choose to reinvest it (feed it to the pet) | Planned |
 
-**US stocks.** Tickers that don't start with a digit (VOO, QQQ, BRK.B) are priced from Nasdaq's public tables of every listed US stock and ETF, and converted to NT$ with TAIFEX's daily USD/NTD rate. VOO's change stands in for the S&P 500. Nasdaq's tables are sometimes a session behind; the speech bubble shows the date of the prices.
+**US stocks.** Tickers that don't start with a digit (VOO, QQQ, BRK.B) are priced from Nasdaq's public tables of every listed US stock and ETF, and converted to NT$ with TAIFEX's daily USD/NTD rate. VOO's change stands in for the S&P 500. Nasdaq's tables are sometimes a session behind; the first line of the right-click menu shows the date of the prices.
 
 Contributions recorded without shares (recurring plans) count toward the mood at cost. For the fur, NestEgg needs the close on each debit day to know how much each contribution bought, and that takes one lookup per ticker. Turn on "逐檔查美股歷史價格" (Look up US price history) in pet settings to allow it. It's off by default because it tells Nasdaq which tickers you hold (never amounts, who you are, or when you started; the lookups always cover whole years from a fixed point). The gain is then the fund's return in US dollars, leaving out currency moves.
 
@@ -431,7 +432,8 @@ This project is not affiliated with any securities firm.
 寵物是一個透明、永遠置頂的小視窗，待在你的桌面角落：
 
 - **拖曳**：搬到你喜歡的位置
-- **點一下**：牠會跟你打招呼，依時段、肚子餓不餓、心情和天氣挑一句話；趁牠說話時再點一下，就能看牠現在幾天大、多大隻、吃飽了沒
+- **點一下**：牠會跳一下、說句話；馬上再點一下，就能看牠現在幾天大、多大隻、吃飽了沒。在寵物設定裡可以關掉說話，或自己寫牠要說的句子
+- **牠背後的小花園**一眼就能看到其他狀態：天空是大盤的天氣，花和愛心是心情，星光或灰塵是毛色；腳邊放著空碗就是餓了
 - 有新的投入時（券商同步、匯入、定期定額或手動記帳），旁邊會出現飼料碗，寵物把它吃掉，不會跳出訊息
 - **右鍵**：匯入交易紀錄、匯出備份、手動記帳、定期定額計畫、寵物設定、寵物外觀、結束
 
@@ -464,9 +466,9 @@ This project is not affiliated with any securities firm.
 | 心情 | 持股當日漲 1% 以上 😊 開心（跳得比較快、^ ^ 瞇眼）；跌 1% 以上 😢 難過（眼睛垂下、掉眼淚）；其餘平靜 |
 | 毛色 | 持股市值比成本高 5% 以上 ✨ 發亮；低 5% 以上 黯淡；其餘普通 |
 
-> 氣泡裡只顯示 Lv 與心情毛色，不顯示你的金額或報酬率 —— 桌面寵物別人路過也看得到。
+> 氣泡裡只顯示天數、Lv 和飽足，不顯示你的金額或報酬率 —— 桌面寵物別人路過也看得到。天氣背後的大盤漲跌寫在右鍵選單的第一行。
 
-右鍵 →「寵物設定…」可以調**投入週期**（每週、每兩週、每月、每季）、**寬限天數**、**體型門檻**，以及天氣、心情、毛色的**門檻**，還有要不要逐檔查美股歷史價格（見下方「美股」）。上表是預設值。孵化、成年只看時間，不開放調整。設定存在 NestEgg 資料夾的 `settings.json`，只記跟預設不一樣的項目。
+右鍵 →「寵物設定…」可以調**投入週期**（每週、每兩週、每月、每季）、**寬限天數**、**體型門檻**，以及天氣、心情、毛色的**門檻**，要不要逐檔查美股歷史價格（見下方「美股」），還有**寵物說什麼**：要不要說話、要不要說內建的句子，以及最多 50 句自己寫的句子。上表是預設值。孵化、成年只看時間，不開放調整。設定存在 NestEgg 資料夾的 `settings.json`，只記跟預設不一樣的項目。
 
 #### 自己畫外觀
 
@@ -483,12 +485,12 @@ This project is not affiliated with any securities firm.
 
 | 環境 | 來源 | 狀態 |
 |---|---|---|
-| ☀️ 🌧️ 🌀 天氣 | 指數最近一個交易日的漲跌：加權指數；美股本金比較多時看 S&P 500。下雨時寵物縮著不太動，颱風時發抖 | ✅ |
-| 😊 😐 😢 心情 | 你的持股最近一個交易日的漲跌 | ✅ |
-| ✨ 毛色 | 你的持股市值相對成本（未實現損益） | ✅ |
+| ☀️ 🌧️ 🌀 天氣 | 指數最近一個交易日的漲跌：加權指數；美股本金比較多時看 S&P 500。寵物背後會出太陽、下雨或颳颱風；下雨時牠縮著不太動，颱風時發抖 | ✅ |
+| 😊 😐 😢 心情 | 你的持股最近一個交易日的漲跌：花開、飄愛心，或是花枯掉 | ✅ |
+| ✨ 毛色 | 你的持股市值相對成本（未實現損益）：身邊有星光閃爍，或是飄著灰塵 | ✅ |
 | 🍎 果實 | 收到配息時掉落；你可以選擇再投入（餵牠吃掉） | 規劃中 |
 
-**美股。** 不是數字開頭的代號（VOO、QQQ、BRK.B）用 Nasdaq 公開的全部美股與 ETF 價格表計價，再用期交所每日的美元兌台幣匯率換成台幣。S&P 500 的漲跌用 VOO 代表。Nasdaq 的表有時會晚一個交易日，氣泡會顯示價格的日期。
+**美股。** 不是數字開頭的代號（VOO、QQQ、BRK.B）用 Nasdaq 公開的全部美股與 ETF 價格表計價，再用期交所每日的美元兌台幣匯率換成台幣。S&P 500 的漲跌用 VOO 代表。Nasdaq 的表有時會晚一個交易日，右鍵選單第一行會顯示價格的日期。
 
 沒有股數的投入（定期定額計畫）會以成本算進心情。毛色則要知道每個扣款日的收盤價，才算得出每次買到多少，這只能一檔一檔查。在寵物設定打開「逐檔查美股歷史價格」才會這樣查。預設關閉，因為 Nasdaq 會知道有人查了哪些代號（不會知道金額、你是誰或什麼時候開始買；查詢一律從固定的年初開始）。這樣算出的報酬是基金的美元報酬，不含匯率變動。
 

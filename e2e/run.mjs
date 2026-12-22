@@ -121,7 +121,7 @@ process.on('uncaughtException', e => crashes.push(e.message))
 process.on('unhandledRejection', e => crashes.push(String(e?.message ?? e)))
 setTimeout(() => { console.error('✖ 逾時'); app.exit(1) }, 120_000)
 
-const { importCsv, openAppearance, openPlans, openSettings } = await import('../app/main.js')
+const { importCsv, openAppearance, openPlans, openSettings, petMenu } = await import('../app/main.js')
 const { openSetup, syncSaved } = await import('../app/brokers.js') // Calling syncSaved directly = the auto sync path
 const { default: sinopac } = await import('../app/brokers/sinopac.js')
 let shioajiStops = 0
@@ -136,6 +136,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms))
 const windowAt = file => BrowserWindow.getAllWindows().find(w => !w.isDestroyed() && w.webContents.getURL().endsWith(file))
 const win = () => windowAt('/index.html') // The pet
 const page = (code, w = win()) => w.webContents.executeJavaScript(code)
+const sceneSky = () => page('Array.from(sceneCtx.getImageData(12, 9, 1, 1).data).slice(0, 3)') // A sky pixel nothing else is drawn on
 async function until(code, ok, label, ms = 15_000, w = win) {
   for (const end = Date.now() + ms; Date.now() < end; await wait(200)) {
     const v = await Promise.resolve().then(() => page(code, w())).catch(() => undefined)
@@ -475,7 +476,8 @@ async function runAll() {
     // Cost about 69 per share, close 112 → shiny fur; up 2/110 ≈ +1.8% → happy; TAIEX +1.2% → sunny
     const s = await until('state', v => v?.weather, '行情狀態')
     assert.deepEqual([s.weather, s.mood, s.fur], ['sunny', 'happy', 'shiny'])
-    assert.equal(await page('sky.hidden'), false)
+    assert.equal(await page('scene.hidden'), false)
+    assert.deepEqual(await sceneSky(), [214, 239, 255]) // The clear sky behind the pet
   })
 
   await test('寵物設定：改了就存、寵物馬上跟著變；超出範圍的不存；恢復預設', async () => {
@@ -579,7 +581,10 @@ async function runAll() {
     // US principal is now larger: the S&P 500 (down 0.5%) brings rain, and the plan money's -0.5% keeps the mood calm
     await until('state.indexName', v => v === 'S&P 500', '天氣改看 S&P 500')
     assert.deepEqual(await page('[state.weather, state.mood]'), ['rain', 'calm'])
-    assert.match(await page('status()'), /🌧️ 雨 · S&P 500 -0\.50% · 10\/2$/)
+    assert.deepEqual(await sceneSky(), [185, 198, 211]) // Grey sky
+    // The status has no market text; the index change is the first line of the right-click menu
+    assert.match(await page('status()'), /^第 \d+ 天 · Lv\d\n[🍚・]+$/u)
+    assert.equal(petMenu().items[0].label, 'S&P 500 -0.50%（10/2）')
     // The plan's gain is unknown with usHistory off: the fur comes from the Fubon 0050 shares alone
     const furOff = await page('state.fur')
     assert.notEqual(furOff, 'dull')
@@ -591,7 +596,6 @@ async function runAll() {
     await page('document.querySelector("[name=usHistory]").click(); 0', settings())
     await until('state.fur', v => v === 'dull', '定期定額算進毛色')
     assert.deepEqual(JSON.parse(readFileSync(join(DATA, 'settings.json'), 'utf8')), { usHistory: true })
-    assert.match(await page('status()'), /毛色黯淡/)
     await page('document.querySelector("[name=usHistory]").click(); 0', settings())
     await until('state.fur', v => v === furOff, '關掉後毛色不再算定期定額')
     settings().close()
@@ -670,29 +674,63 @@ async function runAll() {
     assert.equal((await page("window.broker.status('ibkr')")).ok.paused, undefined)
   })
 
-  await test('互動：點一下會問好、再點看狀態；有新的投入時寵物吃飯，不跳訊息', async () => {
+  await test('互動：點一下會問好、再點看狀態；可以關掉說話或只說自己寫的句子；有新的投入時寵物吃飯，不跳訊息', async () => {
     await page('bubble.hidden = true; tap(); 0')
-    assert.equal(await page('bubble.dataset.kind'), 'greeting')
+    assert.equal(await page('bubble.hidden'), false)
     assert.doesNotMatch(await page('bubble.textContent'), /第 \d+ 天/)
     assert.match(await page('pet.className'), /\bhop\b/)
-    await page('tap(); 0') // During the greeting: the status
+    await page('tap(); 0') // Again right away: the status
     assert.match(await page('bubble.textContent'), /第 \d+ 天/)
     await page('tap(); 0') // Then closed
     assert.equal(await page('bubble.hidden'), true)
+    // The settings window: only the user's own lines. Saved while typing, and "restore defaults" keeps them
+    openSettings()
+    const settings = () => windowAt('/settings.html')
+    const saved = () => JSON.parse(readFileSync(join(DATA, 'settings.json'), 'utf8'))
+    await until('document.querySelector("[name=mood]")?.value', v => v, '設定載入', 15_000, settings)
+    await page('document.querySelector("[name=builtinLines]").click(); (el => { el.focus(); el.value = "記得喝水\\n\\n  "; el.dispatchEvent(new Event("input", { bubbles: true })) })(document.querySelector("[name=lines]")); 0', settings())
+    await until('JSON.stringify(state.speech)', v => v === '{"talk":true,"builtinLines":false,"lines":["記得喝水"]}', '寵物拿到自己寫的句子')
+    assert.deepEqual(saved(), { builtinLines: false, lines: ['記得喝水'] })
+    // Typing still saves, and keeps the focus, while another field is invalid
+    await page('document.querySelector("[name=lv3]").value = 1; (el => { el.focus(); el.value = "加油"; el.dispatchEvent(new Event("input", { bubbles: true })) })(document.querySelector("[name=lines]")); 0', settings())
+    await until('state.speech.lines[0]', v => v === '加油', '別的欄位填錯時也存得了句子')
+    assert.equal(await page('document.activeElement.name', settings()), 'lines')
+    await page('(el => { el.value = "記得喝水"; el.dispatchEvent(new Event("input", { bubbles: true })) })(document.querySelector("[name=lines]")); 0', settings())
+    await until('state.speech.lines[0]', v => v === '記得喝水', '改回來')
+    await page('tap(); 0')
+    assert.equal(await page('bubble.textContent'), '記得喝水')
+    await page('tap(); tap(); 0')
+    await page('document.getElementById("reset").click(); 0', settings())
+    await until('state.speech.builtinLines', v => v === true, '恢復預設')
+    assert.deepEqual(saved(), { lines: ['記得喝水'] })
+    // Not talking: a tap only hops, and a second one still shows the status
+    await page('document.querySelector("[name=talk]").click(); 0', settings())
+    await until('state.speech.talk', v => v === false, '關掉說話')
+    await page('tap(); 0')
+    assert.equal(await page('bubble.hidden'), true)
+    assert.match(await page('pet.className'), /\bhop\b/)
+    await page('tap(); 0')
+    assert.match(await page('bubble.textContent'), /第 \d+ 天/)
+    await page('tap(); 0')
+    settings().close()
+    await page('window.petSettings.set({})')
     // New contributions (a plan from two months ago): the bowl comes out and the pet eats, with no message
     const start = new Date(Date.parse(today()) - 60 * 864e5).toISOString().slice(0, 10)
     await page(`window.plans.set([{ symbol: '0050', amount: 1000, day: 1, start: '${start}' }]); 0`)
-    await until('food.hidden', v => v === false, '飼料碗出現')
+    await until('eating', v => v === true, '開始吃飯')
+    assert.equal(await page('food.hidden'), false)
     assert.match(await page('pet.className'), /\beating\b/)
     assert.equal(await page('bubble.hidden'), true)
-    await until('food.hidden', v => v === true, '吃完收起來', 5_000)
+    await until('eating', v => v === false, '吃完', 5_000)
     assert.doesNotMatch(await page('pet.className'), /\beating\b/)
     // Fewer contributions: nothing to eat
     await page('window.plans.set([]); 0')
     await wait(600)
-    assert.equal(await page('food.hidden'), true)
+    assert.equal(await page('eating'), false)
+    // Hungry: the empty bowl stays out until it's fed
+    assert.deepEqual(await page('(was => { const seen = [0, 3].map(n => { state.satiety = n; draw(); return food.hidden }); state.satiety = was; draw(); return seen })(state.satiety)'), [false, true])
     // At Lv5 the pet is widest: the bowl still fits inside the window
-    const bowl = await page('(size => { state.size = 5; draw(); food.hidden = false; const r = food.getBoundingClientRect(); food.hidden = true; state.size = size; draw(); return [r.left, r.width] })(state.size)')
+    const bowl = await page('(size => { state.size = 5; draw(); food.hidden = false; const r = food.getBoundingClientRect(); state.size = size; draw(); return [r.left, r.width] })(state.size)')
     assert.ok(bowl[0] >= 0 && bowl[1] > 0, `碗的位置 ${bowl}`)
   })
 
@@ -709,7 +747,7 @@ async function runAll() {
     }
     try {
       await importing([`${today()},0050,buy,1,112,0`]) // A new buy: the pet eats, no message
-      await until('food.hidden', v => v === false, '匯入後吃飯')
+      await until('eating', v => v === true, '匯入後吃飯')
       assert.equal(await page('bubble.hidden'), true)
       await importing([`${today()},ZZZZ,sell,1,100,0`]) // New, but nothing to eat
       assert.equal(await until('bubble.hidden ? "" : bubble.textContent', v => v, '收下的回應'), '收下了～')
@@ -718,7 +756,7 @@ async function runAll() {
     } finally {
       dialog.showOpenDialog = showOpenDialog
       writeFileSync(ledger, before)
-      await until('food.hidden', v => v === true, '吃完收起來', 5_000)
+      await until('eating', v => v === false, '吃完', 5_000)
     }
   })
 
